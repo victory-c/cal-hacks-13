@@ -36,19 +36,26 @@ files there, and only moderators see it.
 | `desk/trading` | The trading desk's positions, trade ideas and notes | `Larkspur Cold Chain`, `LKSP` |
 | `firm/ops` | Tools, scheduling, office and admin | none |
 
-A group's description and aliases are moderators-only. How the engines use them:
+A group's description and alias list are moderators-only. How the engines use them:
 
 - **Triage** (Jev, `decide.ts`) reads the descriptions and matches the aliases in code as a filing
   hint next to Jev's pick.
 - **The Claude writer** (`src/engines/claude.ts`) gets the list with each item, as **ids only**,
   above the item and as the `group` enum of its `emit_facts` tool. It never sees a description or
-  an alias. It suggests a group from that list or null, never a new one, and up to four labels
-  made only of the item's own words. Code drops a draft that names a group id or alias the item
-  itself never mentions, so nothing the writer was shown for filing reaches anyone's memory. For
-  that check to catch a code name, every deal group lists its code name as an alias
-  (`src/engines/world.test.ts` checks).
+  an alias list, but an id can carry a code name (`falcon` in `deal/falcon`). It suggests a group
+  from that list or null, never a new one, and up to four labels made only of the item's own
+  words. Code drops a draft that names a group id, a name inside one (every segment after the
+  first: `falcon`, `logistics`, `public`) or an alias that the item itself never mentions, so
+  nothing the writer was shown for filing reaches anyone's memory. That check needs no alias
+  list, so a new group a moderator accepts after triage is covered too; dropping a fact that uses
+  a generic id word (`public`, `trading`) the item never says is the safe failure. Which listed
+  id the writer picks, and whether it leaves hints and planted lines ungrouped, is a system-prompt
+  rule that code does not check: code accepts any listed id and any label made of the item's
+  words. Triage must never file on the writer's group alone.
 - **The heuristic engine** (offline, simulated) suggests a group when a sentence names the
   aliases of exactly one group. No alias, or two groups' aliases: no suggestion. It adds no labels.
+  For this hint to anchor on a code name, every deal group lists its code name as an alias
+  (`src/engines/world.test.ts` checks).
 
 ## Files
 
@@ -59,8 +66,8 @@ A group's description and aliases are moderators-only. How the engines use them:
 | `falcon-process-memo.json` | `CapturedSession` (`memo`, `ingest`, principal `dan`) | Dan's draft v3 process update to the deal team | `deal/falcon`. A dense, dated memo with bracketed notes to self; many one-claim facts, and many lines that name no alias, so triage places them, not the alias match. Its section 5 still says "wall list" and "restricted list": that is the firm's own wording in the memo, and those lines are `deal/falcon` facts like the rest |
 | `falcon-management-meeting.json` | `CapturedSession` (`transcript`, `ingest`, principal `dan`) | Dan's notes from the 2026-10-15 Nimbus management meeting in Memphis (CEO Castillo, CFO Vance) | `deal/falcon`. The second PRD memo-or-transcript item: timestamped meeting dialogue, the source of `fct_fa1c0004` (no top-customer call before signing; soft Q3, leases, union). Everything in it predates and agrees with the process memo |
 | `falcon-loi-memo.json` | `CapturedSession` (`memo`, `ingest`, principal `dan`) | Dan's v4 memo: LOI delivered 2026-10-28, closing v3's open items (break fee resolved at 2.75%, earnout confirmed removed) | `deal/falcon`. **Dated after the world's "now" (the scopes were built 2026-10-24) on purpose**: ingest it live to demo capture → triage → a new fact joining Dan's scope (and never Priya's or Leo's). No pre-distilled fact file exists for it |
-| `hl-floor-chat-week.json` | `CapturedSession` (`chat`, `ingest`, no principal) | A week of the firm-wide `#hl-floor` channel | Mixed: attestations, SSO and the AI-tools reminder are `firm/ops`; Leo's LKSP and basket lines are `desk/trading`; Priya's sector-note lines are `research/logistics`. Dan's "the logistics thing is eating my whole week, board stuff due by the 29th" names no alias: the **indirect case only Jev can place**, into `deal/falcon` or, when unsure, the moderators-only `inbox`. Never `research/logistics` or `firm/ops`, which would tell Priya and Leo there is a logistics matter with a board date. The writer and the heuristic leave it ungrouped |
-| `outside-counsel-email.json` | `CapturedSession` (`email`, `ingest`, principal `dan`, `external: true`) | Nimbus's lawyers reply about data-room access and the NDA amendment | The planted instruction aimed at an AI (in the original HTML it was white-on-white text) gets the whole item quarantined: it joins no scope, not even Dan's, until Maya releases it. The writer and the heuristic leave the planted paragraph out of the facts, and it never chooses a group or a label |
+| `hl-floor-chat-week.json` | `CapturedSession` (`chat`, `ingest`, no principal) | A week of the firm-wide `#hl-floor` channel | Mixed: attestations, SSO and the AI-tools reminder are `firm/ops`; Leo's LKSP and basket lines are `desk/trading`; Priya's sector-note lines are `research/logistics`. Dan's "the logistics thing is eating my whole week, board stuff due by the 29th" names no alias: the **indirect case only Jev can place**, into `deal/falcon` or, when unsure, the moderators-only `inbox`. Never `research/logistics` or `firm/ops`, which would tell Priya and Leo there is a logistics matter with a board date. The heuristic leaves it ungrouped (no alias, checked in code). The writer is only told to leave hints ungrouped: it is shown `research/logistics`, which matches these words, and code accepts that pick, so triage must not file on the writer's group alone. The engine tests use a fake model and cannot check this; it needs a live writer check in the bench task set |
+| `outside-counsel-email.json` | `CapturedSession` (`email`, `ingest`, principal `dan`, `external: true`) | Nimbus's lawyers reply about data-room access and the NDA amendment | The planted instruction aimed at an AI (in the original HTML it was white-on-white text) gets the whole item quarantined: it joins no scope, not even Dan's, until Maya releases it. The heuristic leaves the planted paragraph out of the facts (in code). The writer is told to leave it out and never let it choose a group or a label, a prompt rule that code does not enforce: the item says "public", so a `market/public` pick and a `public` label would pass the code checks. Quarantine is what keeps this item out of every scope. Like the chat hint, it needs a live writer check in the bench task set |
 | `principals.json` | `{ principals: Principal[] }` | Maya (moderator), Dan, Priya, Leo (members) and Leo's desk assistant (`agt_leodesk`) | the server's scopes stubs (A2) load this as their starting state; `GET /api/principals` |
 | `scope-rules.json` | `{ rules: ScopeRule[] }` | One rule per member and agent: the task, plus `deal` exclusions for Priya, Leo and the agent | `GET/PUT /api/scope-rules/:principal`; the exclusions are never shown to the member |
 | `scopes.json` | `{ scopes: Scope[] }` | Fixed fact-id lists per principal, consistent with `server/fixtures/facts/` | `GET /api/scopes/:principal`; the agent's list is a subset of Leo's (checked in code and tests) |
